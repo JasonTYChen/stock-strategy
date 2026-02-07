@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Strategy - 投資組合回測</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* --- CSS Reset & Base --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 30px;
+            font-weight: 800;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #4a5568;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        /* --- Strategy Card List --- */
+        .strategy-list {
+            display: grid;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .strategy-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            position: relative;
+            transition: transform 0.2s;
+        }
+
+        .strategy-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #2b6cb0;
+        }
+
+        .btn-remove {
+            background: #fed7d7;
+            color: #c53030;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.2s;
+        }
+
+        .btn-remove:hover {
+            background: #feb2b2;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            color: #718096;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        /* --- Action Buttons --- */
+        .actions {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 40px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: 0.3s;
+        }
+
+        .btn-add {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-add:hover {
+            background: #38a169;
+        }
+
+        .btn-run {
+            background: #667eea;
+            color: white;
+            padding: 12px 40px;
+            font-size: 1.1rem;
+        }
+
+        .btn-run:hover {
+            background: #5a6fd6;
+        }
+
+        /* --- Results Section --- */
+        #results {
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Portfolio Summary */
+        .portfolio-summary {
+            background: linear-gradient(135deg, #2b6cb0 0%, #2c5282 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 20px rgba(45, 55, 72, 0.2);
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            text-align: center;
+        }
+
+        .summary-item .label {
+            opacity: 0.8;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+
+        .summary-item .value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        /* Individual Results */
+        .result-tabs {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            margin-bottom: 0px;
+            padding-bottom: 10px;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: #e2e8f0;
+            border: none;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            font-weight: 600;
+            color: #4a5568;
+            transition: 0.2s;
+        }
+
+        .tab-btn.active {
+            background: white;
+            color: #2b6cb0;
+            box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .result-card {
+            background: white;
+            padding: 30px;
+            border-radius: 0 12px 12px 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            min-height: 400px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* Common positive/negative colors */
+        .text-green {
+            color: #38a169;
+        }
+
+        .text-red {
+            color: #e53e3e;
+        }
+
+        /* Chart & Tables */
+        .chart-container {
+            height: 400px;
+            margin-bottom: 30px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            border: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f7fafc;
+            text-align: left;
+            padding: 12px;
+            color: #4a5568;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 12px;
+            border-top: 1px solid #e2e8f0;
+            color: #2d3748;
+        }
+
+        tr:hover {
+            background: #f7fafc;
+        }
+
+        #loading {
+            display: none;
+            text-align: center;
+            font-size: 1.2rem;
+            color: #4a5568;
+            padding: 40px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>📊 投資組合回測系統</h1>
+
+        <!-- 策略設定區域 -->
+        <div id="strategy-form">
+            <h2>1. 設定投資組合</h2>
+            <div id="strategy-container" class="strategy-list">
+                <!-- 策略卡片會透過 JS 動態插入這裡 -->
+            </div>
+
+            <div class="actions">
+                <button type="button" class="btn btn-add" onclick="addStrategy()">➕ 新增標的</button>
+                <button type="button" class="btn btn-run" onclick="runBacktest()">🚀 執行組合回測</button>
+            </div>
+        </div>
+
+        <!-- 載入中 -->
+        <div id="loading">⏳ 正在計算投資組合績效，請稍候...</div>
+
+        <!-- 結果顯示區域 -->
+        <div id="results">
+            <h2>2. 回測報告</h2>
+
+            <!-- 總體績效 -->
+            <div class="portfolio-summary">
+                <h3>投資組合總覽</h3>
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <div class="label">總初始本金</div>
+                        <div class="value" id="pf-initial">$0</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="label">總最終資產</div>
+                        <div class="value" id="pf-final">$0</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="label">總報酬率</div>
+                        <div class="value" id="pf-return">0%</div>
+                    </div>
+                </div>
+
+                <!-- 新增：績效細節表格 -->
+                <div style="margin-top: 30px;">
+                    <h4
+                        style="color: #2d3748; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
+                        📊 各標的績效明細</h4>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background-color: #f7fafc;">
+                                <th style="padding: 12px; text-align: left; color: #4a5568;">代碼</th>
+                                <th style="padding: 12px; text-align: center; color: #4a5568;">初始本金</th>
+                                <th style="padding: 12px; text-align: center; color: #4a5568;">最終資產</th>
+                                <th style="padding: 12px; text-align: center; color: #4a5568;">報酬率</th>
+                                <th style="padding: 12px; text-align: center; color: #4a5568;">交易次數</th>
+                                <th style="padding: 12px; text-align: center; color: #4a5568;">狀態</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pf-table-body">
+                            <!-- JS 生成內容 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 個別標的詳細結果 -->
+            <h3>個別標的詳情</h3>
+            <div class="result-tabs" id="result-tabs">
+                <!-- Tabs 由 JS 生成 -->
+            </div>
+            <div id="result-contents">
+                <!-- 內容由 JS 生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 用來複製的卡片模板 (隱藏) -->
+    <template id="strategy-template">
+        <div class="strategy-card">
+            <div class="card-header">
+                <span class="card-title">策略 #<span class="index">1</span></span>
+                <button type="button" class="btn-remove" onclick="removeStrategy(this)">🗑️ 移除</button>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>股票代碼</label>
+                    <input type="text" class="inp-symbol" value="2330.TW" placeholder="例如: 2330.TW">
+                </div>
+                <div class="form-group">
+                    <label>初始資金</label>
+                    <input type="number" class="inp-capital" value="100000" step="1000">
+                </div>
+                <div class="form-group">
+                    <label>開始日期</label>
+                    <input type="date" class="inp-start">
+                </div>
+                <div class="form-group">
+                    <label>結束日期</label>
+                    <input type="date" class="inp-end">
+                </div>
+                <div class="form-group">
+                    <label>短均線</label>
+                    <input type="number" class="inp-short" value="5">
+                </div>
+                <div class="form-group">
+                    <label>長均線</label>
+                    <input type="number" class="inp-long" value="20">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        // --- 全域變數 ---
+        let charts = {}; // 儲存所有圖表實例
+
+        // --- 初始化 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            addStrategy(); // 預設新增一個策略卡片
+        });
+
+        // --- 1. 策略卡片管理 ---
+
+        function addStrategy() {
+            const container = document.getElementById('strategy-container');
+            const template = document.getElementById('strategy-template');
+            const clone = template.content.cloneNode(true);
+
+            // 設定預設日期
+            const today = new Date().toISOString().split('T')[0];
+            const lastYear = new Date();
+            lastYear.setFullYear(lastYear.getFullYear() - 1);
+            const lastYearStr = lastYear.toISOString().split('T')[0];
+
+            clone.querySelector('.inp-end').value = today;
+            clone.querySelector('.inp-start').value = lastYearStr;
+
+            // 更新序號
+            const count = container.children.length + 1;
+            clone.querySelector('.index').textContent = count;
+
+            // 第一個卡片不能移除 (UX 考量)
+            if (count === 1) {
+                clone.querySelector('.btn-remove').style.display = 'none';
+            }
+
+            container.appendChild(clone);
+        }
+
+        function removeStrategy(btn) {
+            const card = btn.closest('.strategy-card');
+            card.remove();
+            // 重新編號
+            document.querySelectorAll('.strategy-card').forEach((card, idx) => {
+                card.querySelector('.index').textContent = idx + 1;
+            });
+        }
+
+        // --- 2. 執行回測邏輯 ---
+
+        async function runBacktest() {
+            // 收集數據
+            const cards = document.querySelectorAll('.strategy-card');
+            const strategies = Array.from(cards).map(card => ({
+                symbol: card.querySelector('.inp-symbol').value,
+                initial_capital: parseFloat(card.querySelector('.inp-capital').value),
+                start_date: card.querySelector('.inp-start').value,
+                end_date: card.querySelector('.inp-end').value,
+                short_window: parseInt(card.querySelector('.inp-short').value),
+                long_window: parseInt(card.querySelector('.inp-long').value)
+            }));
+
+            // UI 狀態更新
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+
+            try {
+                const response = await fetch('/backtest', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ strategies })
+                });
+
+                const data = await response.json();
+                document.getElementById('loading').style.display = 'none';
+
+                renderResults(data);
+
+            } catch (err) {
+                document.getElementById('loading').style.display = 'none';
+                alert('執行失敗: ' + err);
+            }
+        }
+
+        // --- 3. 渲染結果 ---
+
+        function renderResults(data) {
+            document.getElementById('results').style.display = 'block';
+
+            // 1. 顯示總體報告
+            const sum = data.portfolio_summary;
+            document.getElementById('pf-initial').innerText = `$${sum.initial_capital.toLocaleString()}`;
+            document.getElementById('pf-final').innerText = `$${sum.final_value.toLocaleString()}`;
+
+            const pfReturnEl = document.getElementById('pf-return');
+            pfReturnEl.innerText = `${sum.total_return}%`;
+            pfReturnEl.className = `value ${sum.total_return >= 0 ? 'text-green' : 'text-red'}`;
+
+            // (New) 顯示績效明細表格
+            const tableBody = document.getElementById('pf-table-body');
+            tableBody.innerHTML = '';
+
+            data.individual_results.forEach(res => {
+                let statusHtml, returnHtml;
+
+                if (res.success) {
+                    statusHtml = '✅ 成功';
+                    const color = res.total_return >= 0 ? 'text-green' : 'text-red';
+                    returnHtml = `<span class="${color}" style="font-weight:bold;">${res.total_return}%</span>`;
+                } else {
+                    statusHtml = '❌ 失敗';
+                    returnHtml = '-';
+                }
+
+                const row = `
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 12px;">${res.symbol}</td>
+                        <td style="padding: 12px; text-align: center;">${res.success ? '$' + res.initial_capital.toLocaleString() : '-'}</td>
+                        <td style="padding: 12px; text-align: center;">${res.success ? '$' + res.final_value.toLocaleString() : '-'}</td>
+                        <td style="padding: 12px; text-align: center;">${returnHtml}</td>
+                        <td style="padding: 12px; text-align: center;">${res.success ? res.trades.length : '-'}</td>
+                        <td style="padding: 12px; text-align: center;">${statusHtml}</td>
+                    </tr>
+                `;
+                tableBody.insertAdjacentHTML('beforeend', row);
+            });
+
+            // 2. 建立個別結果的 Tabs 和內容
+            const tabsContainer = document.getElementById('result-tabs');
+            const contentsContainer = document.getElementById('result-contents');
+
+            tabsContainer.innerHTML = '';
+            contentsContainer.innerHTML = '';
+
+            // 清除舊圖表
+            Object.values(charts).forEach(c => c.destroy());
+            charts = {};
+
+            data.individual_results.forEach((res, idx) => {
+                const isFirst = idx === 0;
+
+                // 建立 Tab 按鈕
+                const tab = document.createElement('button');
+                tab.className = `tab-btn ${isFirst ? 'active' : ''}`;
+                tab.innerText = `${res.symbol} (${res.total_return}%)`;
+                tab.onclick = () => switchTab(idx);
+                tabsContainer.appendChild(tab);
+
+                // 建立內容區塊
+                const content = document.createElement('div');
+                content.className = `result-card ${isFirst ? '' : 'hidden'}`;
+                content.id = `res-content-${idx}`;
+
+                if (!res.success) {
+                    content.innerHTML = `<p class="text-red">錯誤: ${res.error}</p>`;
+                } else {
+                    content.innerHTML = `
+                        <div class="stats-grid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:15px; margin-bottom:20px; text-align:center;">
+                            <div><small>本金</small><br><b>$${res.initial_capital.toLocaleString()}</b></div>
+                            <div><small>最終</small><br><b>$${res.final_value.toLocaleString()}</b></div>
+                            <div class="${res.total_return >= 0 ? 'text-green' : 'text-red'}"><small>報酬率</small><br><b>${res.total_return}%</b></div>
+                            <div><small>交易次數</small><br><b>${res.trades.length}</b></div>
+                        </div>
+                        <div class="chart-container"><canvas id="chart-${idx}"></canvas></div>
+                        <h3>交易明細</h3>
+                        <div style="max-height:300px; overflow-y:auto;">
+                            ${generateTradeTable(res.trades)}
+                        </div>
+                    `;
+                }
+                contentsContainer.appendChild(content);
+
+                // 繪製圖表 (如果是當前顯示的 tab 才畫，或者等切換時畫？Chart.js 可以先畫)
+                if (res.success) {
+                    // 使用 setTimeout 確保 DOM 已經插入
+                    setTimeout(() => drawChart(`chart-${idx}`, res.chart_data), 0);
+                }
+            });
+        }
+
+        function switchTab(targetIdx) {
+            // 更新 Tab 樣式
+            document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
+                btn.className = `tab-btn ${idx === targetIdx ? 'active' : ''}`;
+            });
+            // 顯示對應內容
+            document.querySelectorAll('.result-card').forEach((card, idx) => {
+                card.className = `result-card ${idx === targetIdx ? '' : 'hidden'}`;
+            });
+        }
+
+        function generateTradeTable(trades) {
+            if (!trades || trades.length === 0) return '<p>無交易紀錄</p>';
+            let rows = trades.map(t => {
+                const color = t.action === '買入' ? 'text-red' : 'text-green';
+                return `
+                    <tr>
+                        <td>${t.date}</td>
+                        <td class="${color} font-bold">${t.action}</td>
+                        <td>${t.price}</td>
+                        <td>${t.shares}</td>
+                        <td>${t.value ? '$' + t.value.toLocaleString() : '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+            return `<table><thead><tr><th>日期</th><th>動作</th><th>價格</th><th>股數</th><th>金額</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+
+        function drawChart(canvasId, data) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            charts[canvasId] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.dates,
+                    datasets: [
+                        { label: '收盤價', data: data.close, borderColor: '#667eea', backgroundColor: 'rgba(102,126,234,0.1)', fill: true, pointRadius: 0, borderWidth: 2 },
+                        { label: '短均線', data: data.ma_short, borderColor: '#fbbf24', borderWidth: 1.5, pointRadius: 0 },
+                        { label: '長均線', data: data.ma_long, borderColor: '#ef4444', borderWidth: 1.5, pointRadius: 0 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { tooltip: { enabled: true }, legend: { position: 'top' } },
+                    scales: { x: { ticks: { maxTicksLimit: 8 } } }
+                }
+            });
+        }
+    </script>
+</body>
+
+</html>
